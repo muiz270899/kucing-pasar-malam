@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Kucing Pasar Malam</title>
+<meta name="description" content="Bantu Oyen menangkap jajanan pasar malam: ikan, sate, bakso, es teh. Hindari cabai rawit dan sendal jepit!">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{overflow:hidden;background:#1b1035;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:#fff}
+#game{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none}
+#hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ display:flex;gap:6px;align-items:center;z-index:5;pointer-events:none;max-width:98vw}
+.pill{background:rgba(27,16,53,.72);border:2px solid rgba(255,209,102,.55);border-radius:999px;
+ padding:6px 12px;font-weight:800;font-size:15px;white-space:nowrap;color:#ffe9b8}
+.pill b{color:#fff}
+#combo{color:#ffd166}
+#bar{position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 44px);left:50%;transform:translateX(-50%);
+ width:min(420px,86vw);height:10px;background:rgba(255,255,255,.18);border-radius:999px;z-index:5;overflow:hidden}
+#barFill{height:100%;width:100%;background:linear-gradient(90deg,#ffd166,#ff8c42);border-radius:999px}
+#btns{position:fixed;top:max(8px,env(safe-area-inset-top));right:10px;z-index:6;display:flex;gap:6px}
+#btns button{border:2px solid rgba(255,209,102,.55);background:rgba(27,16,53,.72);color:#ffe9b8;
+ border-radius:999px;width:42px;height:42px;font-size:18px;font-weight:900;cursor:pointer}
+.overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+ padding:14px;background:rgba(13,7,32,.55)}
+.overlay[hidden]{display:none}
+.card{background:linear-gradient(180deg,#2d1b57,#1b1035);border:2px solid rgba(255,209,102,.6);
+ border-radius:24px;box-shadow:0 24px 70px rgba(0,0,0,.5);width:min(520px,96vw);
+ max-height:94dvh;overflow:auto;padding:24px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(30px,7vw,44px);line-height:1.05;color:#ffd166}
+.card h2{margin:0 0 8px;font-size:30px;color:#ffd166}
+.card p{color:#e9e2ff;line-height:1.55;margin:8px 0}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0;text-align:left}
+.rule{background:rgba(255,255,255,.07);border:1px solid rgba(255,209,102,.35);border-radius:14px;
+ padding:10px 12px;font-weight:700;font-size:14px;color:#fff3d6}
+.primary{width:100%;border:0;border-radius:16px;padding:15px 18px;background:linear-gradient(90deg,#ff8c42,#ffb703);
+ color:#3a1c00;font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(255,140,66,.35)}
+.primary:active{transform:scale(.985)}
+.secondary{width:100%;border:2px solid rgba(255,209,102,.6);border-radius:16px;padding:13px 16px;
+ background:transparent;color:#ffe9b8;font-weight:850;margin-top:10px;cursor:pointer}
+.scoreGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.scoreBox{background:rgba(255,255,255,.07);border:1px solid rgba(255,209,102,.35);border-radius:16px;padding:14px}
+.scoreBox b{display:block;font-size:30px;color:#ffd166}.scoreBox span{color:#cfc4f5;font-weight:750;font-size:13px}
+#toast{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 170px);
+ transform:translate(-50%,16px);z-index:20;background:#ffd166;color:#3a1c00;border-radius:999px;
+ padding:10px 18px;font-weight:900;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:640px){
+ .pill{font-size:12.5px;padding:5px 8px}.card{padding:18px}
+ #hud{left:8px;transform:none;gap:4px}
+ #btns{top:calc(max(8px,env(safe-area-inset-top)) + 88px)}
+ #bar{left:8px;transform:none;width:min(300px,70vw)}
+}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Kucing Pasar Malam"></canvas>
+
+<div id="hud" aria-live="polite">
+  <div class="pill">Skor <b id="score">0</b></div>
+  <div class="pill" id="combo">Kombo x1</div>
+  <div class="pill" id="lives" aria-label="Nyawa">♥♥♥</div>
+  <div class="pill"><b id="time">90</b> dtk</div>
+</div>
+<div id="bar"><div id="barFill"></div></div>
+<div id="btns">
+  <button id="pauseBtn" aria-label="Jeda">⏸</button>
+  <button id="soundBtn" aria-label="Suara">🔊</button>
+</div>
+
+<section class="overlay" id="startScreen">
+  <div class="card">
+    <h1>Kucing Pasar Malam</h1>
+    <p>Oyen lapar! Bantu dia berlari di pasar malam dan menangkap jajanan
+    yang jatuh ke dalam keranjangnya.</p>
+    <div class="rules">
+      <div class="rule">Ikan 10 poin<br>Sate 15 poin</div>
+      <div class="rule">Bakso 20 poin<br>Es teh 15 poin</div>
+      <div class="rule">Ikan emas 50 poin<br>langka dan cepat!</div>
+      <div class="rule">Hindari cabai rawit<br>dan sendal jepit</div>
+    </div>
+    <p>Seret jari, gerakkan tetikus, atau pakai tombol panah / A-D.
+    Tangkapan beruntun menaikkan pengali kombo. Jajanan yang jatuh ke tanah
+    atau bom yang tertangkap mengurangi nyawa. Waktu 90 detik.</p>
+    <button class="primary" id="startBtn">▶ Mulai Bermain</button>
+    <p id="bestLine">Skor terbaik: 0</p>
+  </div>
+</section>
+
+<section class="overlay" id="pauseScreen" hidden>
+  <div class="card">
+    <h2>Jeda</h2>
+    <p>Oyen istirahat sebentar di bawah lampu pasar.</p>
+    <button class="primary" id="resumeBtn">▶ Lanjut Bermain</button>
+    <button class="secondary" id="restartBtn">↻ Ulang dari Awal</button>
+  </div>
+</section>
+
+<section class="overlay" id="overScreen" hidden>
+  <div class="card">
+    <h2 id="overTitle">Waktu Habis!</h2>
+    <p id="overText"></p>
+    <div class="scoreGrid">
+      <div class="scoreBox"><b id="finalScore">0</b><span>Skor akhir</span></div>
+      <div class="scoreBox"><b id="finalBest">0</b><span>Skor terbaik</span></div>
+      <div class="scoreBox"><b id="finalCatch">0</b><span>Jajanan tertangkap</span></div>
+      <div class="scoreBox"><b id="finalCombo">x1</b><span>Kombo tertinggi</span></div>
+    </div>
+    <button class="primary" id="againBtn">↻ Main Lagi</button>
+    <button class="secondary" id="shareBtn">Bagikan Skor</button>
+  </div>
+</section>
+
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+function $(id){return document.getElementById(id);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+var W=0,H=0,DPR=1,GROUND=0;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  canvas.width=Math.floor(W*DPR);canvas.height=Math.floor(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  GROUND=H-Math.max(56,H*0.11);
+}
+window.addEventListener("resize",resize);resize();
+
+/* ---------- suara ---------- */
+var soundOn=true,audioCtx=null;
+function beep(f,d,type,vol,when){
+  if(!soundOn)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    var t=audioCtx.currentTime+(when||0),o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||"sine";o.frequency.value=f;
+    g.gain.setValueAtTime(vol||.1,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+d);
+  }catch(e){}
+}
+function sfx(n){
+  if(n==="catch"){beep(760,.1,"triangle",.12,0);beep(1140,.14,"triangle",.1,.06);}
+  else if(n==="gold"){[880,1175,1568,2093].forEach(function(f,i){beep(f,.16,"triangle",.12,i*.07);});}
+  else if(n==="bomb"){beep(160,.3,"sawtooth",.12,0);beep(90,.4,"sawtooth",.1,.1);}
+  else if(n==="miss"){beep(300,.18,"sine",.09,0);beep(210,.24,"sine",.08,.1);}
+  else if(n==="over"){[523,659,784,1047].forEach(function(f,i){beep(f,.3,"triangle",.12,i*.14);});}
+  else if(n==="click"){beep(660,.08,"triangle",.08,0);}
+}
+function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");
+  clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove("show");},2400);}
+
+/* ---------- keadaan permainan ---------- */
+var BEST_KEY="kucingPasarMalamBest";
+var state="start"; /* start | play | pause | over */
+var score=0,lives=3,timeLeft=90,elapsed=0,streak=0,bestStreak=0,caught=0;
+var items=[],particles=[],floaters=[],spawnT=0;
+var cat={x:0,targetX:0,vx:0,face:1,run:0,hurt:0};
+var keys={};
+var TYPES=[
+ {kind:"ikan", pts:10,w:30},
+ {kind:"sate", pts:15,w:24},
+ {kind:"bakso",pts:20,w:18},
+ {kind:"esteh",pts:15,w:18},
+ {kind:"emas", pts:50,w:4},
+ {kind:"cabai",pts:0, w:14,bomb:true},
+ {kind:"sendal",pts:0,w:10,bomb:true}
+];
+function mult(){return streak>=20?4:streak>=10?3:streak>=5?2:1;}
+function best(){try{return parseInt(localStorage.getItem(BEST_KEY)||"0",10)||0;}catch(e){return 0;}}
+function saveBest(v){try{localStorage.setItem(BEST_KEY,String(v));}catch(e){}}
+function updateHUD(){
+  $("score").textContent=score;
+  $("combo").textContent="Kombo x"+mult()+(streak>1?" ("+streak+")":"");
+  $("lives").textContent="♥".repeat(Math.max(0,lives))+"♡".repeat(Math.max(0,3-lives));
+  $("lives").style.color=lives>1?"#ff8fab":"#ff5252";
+  $("time").textContent=Math.ceil(Math.max(0,timeLeft));
+  $("barFill").style.width=clamp(timeLeft/90*100,0,100)+"%";
+}
+function reset(){
+  score=0;lives=3;timeLeft=90;elapsed=0;streak=0;bestStreak=0;caught=0;
+  items=[];particles=[];floaters=[];spawnT=0.4;
+  cat.x=cat.targetX=W/2;cat.vx=0;cat.hurt=0;
+  updateHUD();
+}
+function start(){
+  reset();state="play";
+  $("startScreen").hidden=true;$("overScreen").hidden=true;$("pauseScreen").hidden=true;
+  sfx("click");toast("Tangkap jajanannya, Oyen!");
+}
+function gameOver(reason){
+  state="over";sfx("over");
+  var b=best(),isBest=score>b;
+  if(isBest){saveBest(score);b=score;}
+  $("overTitle").textContent=reason==="time"?"Waktu Habis!":"Oyen Kelelahan!";
+  $("overText").textContent=isBest?
+    "Skor terbaik baru! Oyen kenyang dan pasar malam pun tutup dengan gembira.":
+    "Oyen sudah berusaha keras malam ini. Coba lagi, siapa tahu ikan emas lewat.";
+  $("finalScore").textContent=score;
+  $("finalBest").textContent=b;
+  $("finalCatch").textContent=caught;
+  $("finalCombo").textContent="x"+(bestStreak>=20?4:bestStreak>=10?3:bestStreak>=5?2:1);
+  $("bestLine").textContent="Skor terbaik: "+b;
+  $("overScreen").hidden=false;
+}
+function pause(on){
+  if(on&&state==="play"){state="pause";$("pauseScreen").hidden=false;}
+  else if(!on&&state==="pause"){state="play";$("pauseScreen").hidden=true;}
+}
+
+/* ---------- jatuhan ---------- */
+function spawn(){
+  var total=0,i;for(i=0;i<TYPES.length;i++)total+=TYPES[i].w;
+  var r=Math.random()*total,t=TYPES[0];
+  for(i=0;i<TYPES.length;i++){r-=TYPES[i].w;if(r<=0){t=TYPES[i];break;}}
+  var speedBase=170+elapsed*3.2;
+  items.push({
+    kind:t.kind,pts:t.pts,bomb:!!t.bomb,
+    x:30+Math.random()*Math.max(60,W-60),y:-40,
+    vy:speedBase*(0.85+Math.random()*0.5)*(t.kind==="emas"?1.35:1),
+    sway:Math.random()*6.28,swayAmp:8+Math.random()*22,rot:(Math.random()-.5)*.6,vr:(Math.random()-.5)*2.4
+  });
+}
+function burst(x,y,col,n){
+  for(var i=0;i<(n||16);i++){
+    var a=Math.random()*6.28,sp=40+Math.random()*150;
+    particles.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-60,life:.5+Math.random()*.5,col:col});
+  }
+}
+function floater(x,y,text,col){floaters.push({x:x,y:y,text:text,col:col,life:1});}
+function basket(){return{x:cat.x,y:GROUND-58,w:86,h:34};}
+function loseLife(x,y,msg){
+  lives--;streak=0;cat.hurt=0.6;updateHUD();
+  floater(x,y,msg,"#ff8fab");
+  if(lives<=0)gameOver("lives");
+}
+function update(dt){
+  if(state!=="play")return;
+  elapsed+=dt;timeLeft-=dt;
+  if(timeLeft<=0){timeLeft=0;updateHUD();gameOver("time");return;}
+  /* gerak kucing */
+  var dir=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+  if(dir!==0){cat.targetX=clamp(cat.targetX+dir*560*dt,44,W-44);}
+  var dx=cat.targetX-cat.x;
+  cat.vx=dx*Math.min(1,dt*14);
+  cat.x+=cat.vx;
+  if(Math.abs(dx)>4)cat.face=dx>0?1:-1;
+  cat.run+=dt*(4+Math.abs(cat.vx)*0.06);
+  if(cat.hurt>0)cat.hurt-=dt;
+  /* munculkan jatuhan */
+  spawnT-=dt;
+  var interval=clamp(0.95-elapsed*0.008,0.34,0.95);
+  if(spawnT<=0){spawn();spawnT=interval*(0.7+Math.random()*0.6);}
+  /* jatuhan */
+  var bk=basket();
+  for(var i=items.length-1;i>=0;i--){
+    var it=items[i];
+    it.y+=it.vy*dt;it.sway+=dt*2.2;it.rot+=it.vr*dt;
+    var ix=it.x+Math.sin(it.sway)*it.swayAmp;
+    if(it.y>bk.y-16&&it.y<bk.y+bk.h&&Math.abs(ix-bk.x)<bk.w/2+14){
+      items.splice(i,1);
+      if(it.bomb){
+        sfx("bomb");burst(ix,bk.y,"#ff5252",22);
+        loseLife(ix,bk.y-30,it.kind==="cabai"?"Pedas! -1 nyawa":"Kena sendal! -1 nyawa");
+      }else{
+        streak++;bestStreak=Math.max(bestStreak,streak);caught++;
+        var gain=it.pts*mult();score+=gain;
+        sfx(it.kind==="emas"?"gold":"catch");
+        burst(ix,bk.y,it.kind==="emas"?"#ffd166":"#ffe9b8",it.kind==="emas"?30:14);
+        floater(ix,bk.y-26,"+"+gain+(mult()>1?" x"+mult():""),it.kind==="emas"?"#ffd166":"#ffffff");
+        updateHUD();
+      }
+      continue;
+    }
+    if(it.y>GROUND+6){
+      items.splice(i,1);
+      if(!it.bomb){sfx("miss");burst(ix,GROUND,"#b8a9e8",10);loseLife(ix,GROUND-24,"Jatuh! -1 nyawa");}
+      else burst(ix,GROUND,"#8d7fc4",8);
+    }
+  }
+  particles=particles.filter(function(p){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=320*dt;return p.life>0;});
+  floaters=floaters.filter(function(f){f.life-=dt*0.9;f.y-=44*dt;return f.life>0;});
+  updateHUD();
+}
+
+/* ---------- gambar latar ---------- */
+var stars=[];for(var si=0;si<90;si++)stars.push({x:Math.random(),y:Math.random()*0.5,r:Math.random()*1.6+.4,tw:Math.random()*6.28});
+var bulbCols=["#ffd166","#ff8fab","#7bf1a8","#6ecbff","#ffb703","#ff8c42"];
+function drawBackground(t){
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,"#1b1035");g.addColorStop(.45,"#4a1e63");
+  g.addColorStop(.75,"#93335f");g.addColorStop(1,"#e2703a");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  /* bintang */
+  stars.forEach(function(s){
+    ctx.globalAlpha=.35+.55*Math.abs(Math.sin(t*1.4+s.tw));
+    ctx.fillStyle="#fff7e0";ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,7);ctx.fill();
+  });
+  ctx.globalAlpha=1;
+  /* bulan */
+  ctx.fillStyle="#ffeec2";ctx.beginPath();ctx.arc(W*0.86,H*0.13,26,0,7);ctx.fill();
+  ctx.fillStyle="#2a1650";ctx.beginPath();ctx.arc(W*0.86+13,H*0.13-7,22,0,7);ctx.fill();
+  /* bianglala */
+  var fx=W*0.5,fy=GROUND-H*0.34,fr=Math.min(W,H)*0.30;
+  ctx.save();ctx.translate(fx,fy);
+  ctx.strokeStyle="rgba(255,209,102,.5)";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,0,fr,0,7);ctx.stroke();
+  ctx.beginPath();ctx.arc(0,0,fr*0.72,0,7);ctx.stroke();
+  for(var i=0;i<8;i++){
+    var a=t*0.07+i*Math.PI/4,cx=Math.cos(a)*fr,cy=Math.sin(a)*fr;
+    ctx.strokeStyle="rgba(255,209,102,.35)";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(cx,cy);ctx.stroke();
+    ctx.fillStyle=bulbCols[i%bulbCols.length];
+    ctx.beginPath();ctx.arc(cx,cy+9,8,0,7);ctx.fill();
+    ctx.fillRect(cx-8,cy+4,16,4);
+  }
+  ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(0,0,7,0,7);ctx.fill();
+  ctx.strokeStyle="rgba(30,16,60,.9)";ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-fr*0.55,GROUND-fy);ctx.moveTo(0,0);ctx.lineTo(fr*0.55,GROUND-fy);ctx.stroke();
+  ctx.restore();
+  /* tenda warung */
+  drawStall(0,GROUND,Math.min(150,W*0.30),"#c9184a","#fff0f3");
+  drawStall(W-Math.min(150,W*0.30),GROUND,Math.min(150,W*0.30),"#0077b6","#e0f7ff");
+  /* tanah */
+  ctx.fillStyle="#2a1650";ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.fillStyle="rgba(255,209,102,.16)";ctx.fillRect(0,GROUND,W,4);
+  ctx.fillStyle="rgba(255,255,255,.05)";
+  for(var px=14;px<W;px+=46){ctx.beginPath();ctx.ellipse(px,GROUND+22+((px*7)%23),16,4,0,0,7);ctx.fill();}
+  /* lampu gantung */
+  for(var row=0;row<2;row++){
+    var y0=54+row*52,sag=34+row*8;
+    ctx.strokeStyle="rgba(20,10,40,.75)";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-10,y0);
+    ctx.quadraticCurveTo(W/2,y0+sag*2,W+10,y0);ctx.stroke();
+    var n=Math.max(9,Math.floor(W/64));
+    for(var j=0;j<=n;j++){
+      var u=j/n,bx=u*W,by=y0+2*sag*u*(1-u)*2;
+      var col=bulbCols[(j+row*3)%bulbCols.length];
+      var glow=.65+.35*Math.sin(t*3+j*1.7+row);
+      ctx.fillStyle=col;ctx.globalAlpha=.28*glow;
+      ctx.beginPath();ctx.arc(bx,by+9,11,0,7);ctx.fill();
+      ctx.globalAlpha=1;ctx.fillStyle=col;
+      ctx.beginPath();ctx.arc(bx,by+9,4.4,0,7);ctx.fill();
+      ctx.fillRect(bx-1.4,by,2.8,5);
+    }
+  }
+}
+function drawStall(x,ground,w,c1,c2){
+  var h=Math.min(150,H*0.24);
+  ctx.fillStyle="#241243";ctx.fillRect(x+8,ground-h+34,w-16,h-34);
+  ctx.fillStyle="rgba(255,190,90,.85)";ctx.fillRect(x+18,ground-h+52,w-36,h-86);
+  ctx.fillStyle="#5b3413";ctx.fillRect(x+12,ground-30,w-24,10);
+  for(var i=0;i<6;i++){
+    ctx.fillStyle=i%2?c1:c2;
+    ctx.beginPath();
+    var sx=x+i*w/6;
+    ctx.moveTo(sx,ground-h+34);ctx.lineTo(sx+w/12,ground-h);
+    ctx.lineTo(sx+w/6,ground-h+34);ctx.closePath();ctx.fill();
+  }
+  ctx.fillStyle=c1;ctx.fillRect(x,ground-h+30,w,7);
+}
+
+/* ---------- gambar jajanan & bom ---------- */
+function drawItem(it,t){
+  var x=it.x+Math.sin(it.sway)*it.swayAmp,y=it.y;
+  ctx.save();ctx.translate(x,y);ctx.rotate(it.rot);
+  if(it.kind==="ikan"||it.kind==="emas"){
+    var gold=it.kind==="emas";
+    ctx.fillStyle=gold?"#ffd166":"#6ecbff";
+    ctx.beginPath();ctx.ellipse(0,0,21,11,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.moveTo(-18,0);ctx.lineTo(-30,-11);ctx.lineTo(-30,11);ctx.closePath();ctx.fill();
+    ctx.fillStyle=gold?"#ffb703":"#3a9ad9";
+    ctx.beginPath();ctx.moveTo(-4,-9);ctx.lineTo(6,-17);ctx.lineTo(10,-8);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(12,-3,4.4,0,7);ctx.fill();
+    ctx.fillStyle="#1b1035";ctx.beginPath();ctx.arc(13,-3,2.2,0,7);ctx.fill();
+    ctx.strokeStyle=gold?"#b97d00":"#2b7fb8";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(4,0,8,-1.1,1.1);ctx.stroke();
+    if(gold){ctx.fillStyle="#fff3c4";
+      [[-14,-14],[16,12],[2,-18]].forEach(function(p){
+        ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(t*3);
+        ctx.fillRect(-1.4,-6,2.8,12);ctx.fillRect(-6,-1.4,12,2.8);ctx.restore();
+      });}
+  }else if(it.kind==="sate"){
+    ctx.strokeStyle="#d9a05b";ctx.lineWidth=3.4;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(-4,26);ctx.lineTo(4,-26);ctx.stroke();
+    var cols=["#a0522d","#c96f2e","#8b4513","#d98e4a"];
+    for(var i=0;i<4;i++){
+      ctx.fillStyle=cols[i];
+      ctx.save();ctx.translate(-2+i*1.6,14-i*11);ctx.rotate(.16);
+      ctx.beginPath();ctx.roundRect(-11,-7,22,14,6);ctx.fill();
+      ctx.fillStyle="rgba(255,220,170,.5)";ctx.fillRect(-8,-5,7,4);
+      ctx.restore();
+    }
+  }else if(it.kind==="bakso"){
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(0,2,19,0.15*Math.PI,0.85*Math.PI);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#e63946";ctx.fillRect(-19,-3,38,5);
+    ctx.fillStyle="#f4a261";ctx.beginPath();ctx.ellipse(0,-3,19,5,0,0,7);ctx.fill();
+    [[-9,-8],[2,-12],[11,-7]].forEach(function(p){
+      ctx.fillStyle="#9c6644";ctx.beginPath();ctx.arc(p[0],p[1],7.4,0,7);ctx.fill();
+      ctx.fillStyle="rgba(255,235,210,.65)";ctx.beginPath();ctx.arc(p[0]-2,p[1]-2,2.4,0,7);ctx.fill();
+    });
+    ctx.strokeStyle="#7f5539";ctx.lineWidth=3;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(8,-12);ctx.lineTo(22,-27);ctx.moveTo(13,-10);ctx.lineTo(27,-22);ctx.stroke();
+  }else if(it.kind==="esteh"){
+    ctx.fillStyle="rgba(255,255,255,.85)";
+    ctx.beginPath();ctx.moveTo(-13,-16);ctx.lineTo(13,-16);ctx.lineTo(9,20);ctx.lineTo(-9,20);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#b5651d";
+    ctx.beginPath();ctx.moveTo(-11.4,-9);ctx.lineTo(11.4,-9);ctx.lineTo(8.4,18);ctx.lineTo(-8.4,18);ctx.closePath();ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.75)";
+    [[-5,-3],[4,3],[-2,11]].forEach(function(p){ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(.5);ctx.fillRect(-3.4,-3.4,6.8,6.8);ctx.restore();});
+    ctx.strokeStyle="#e63946";ctx.lineWidth=4;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(4,-14);ctx.lineTo(13,-29);ctx.stroke();
+    ctx.fillStyle="#fff";ctx.fillRect(-14,-19,28,5);
+  }else if(it.kind==="cabai"){
+    ctx.fillStyle="#2d9d4e";
+    ctx.beginPath();ctx.ellipse(2,-15,8,5,-.5,0,7);ctx.fill();
+    ctx.strokeStyle="#1f7a38";ctx.lineWidth=3.4;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(2,-17);ctx.quadraticCurveTo(8,-26,15,-27);ctx.stroke();
+    var g=ctx.createLinearGradient(-10,-14,12,22);
+    g.addColorStop(0,"#ff5252");g.addColorStop(1,"#c40000");
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(-8,-13);ctx.quadraticCurveTo(13,-8,10,8);
+    ctx.quadraticCurveTo(7,22,-7,27);ctx.quadraticCurveTo(1,12,-4,0);
+    ctx.quadraticCurveTo(-8,-7,-8,-13);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.65)";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(-2,-8);ctx.quadraticCurveTo(4,2,1,13);ctx.stroke();
+  }else if(it.kind==="sendal"){
+    ctx.fillStyle="#00b4d8";
+    ctx.beginPath();ctx.ellipse(0,2,13,24,.25,0,7);ctx.fill();
+    ctx.fillStyle="#48cae4";
+    ctx.beginPath();ctx.ellipse(0,2,9.6,20,.25,0,7);ctx.fill();
+    ctx.strokeStyle="#023e8a";ctx.lineWidth=4.4;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(-1,-12);ctx.lineTo(-9,3);ctx.moveTo(-1,-12);ctx.lineTo(8,4);ctx.stroke();
+    ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(-1,-12,3.6,0,7);ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------- gambar Oyen ---------- */
+function drawCat(t){
+  var x=cat.x,y=GROUND;
+  var moving=Math.abs(cat.vx)>0.6;
+  var bob=moving?Math.abs(Math.sin(cat.run))*5:Math.sin(t*2.2)*1.6;
+  ctx.save();ctx.translate(x,y-bob);ctx.scale(cat.face,1);
+  if(cat.hurt>0&&Math.floor(t*14)%2===0)ctx.globalAlpha=.45;
+  /* bayangan */
+  ctx.fillStyle="rgba(0,0,0,.35)";
+  ctx.beginPath();ctx.ellipse(0,4+bob,40,8,0,0,7);ctx.fill();
+  /* ekor */
+  ctx.strokeStyle="#e07b24";ctx.lineWidth=11;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-30,-34);
+  ctx.quadraticCurveTo(-58,-44,-54,-78+Math.sin(t*4)*7);ctx.stroke();
+  ctx.strokeStyle="#b85c14";ctx.lineWidth=11;
+  ctx.beginPath();ctx.moveTo(-55,-66+Math.sin(t*4)*6);
+  ctx.quadraticCurveTo(-55,-74+Math.sin(t*4)*7,-54,-78+Math.sin(t*4)*7);ctx.stroke();
+  /* kaki */
+  ctx.fillStyle="#e07b24";
+  var lp=moving?Math.sin(cat.run)*13:0;
+  [[-20,lp],[16,-lp]].forEach(function(l){
+    ctx.save();ctx.translate(l[0],-16);ctx.rotate(l[1]*0.03);
+    ctx.beginPath();ctx.roundRect(-7,0,14,18,7);ctx.fill();
+    ctx.fillStyle="#fff3e0";ctx.beginPath();ctx.ellipse(3,17,9,5,0,0,7);ctx.fill();
+    ctx.restore();ctx.fillStyle="#e07b24";
+  });
+  /* badan */
+  ctx.fillStyle="#f59e42";
+  ctx.beginPath();ctx.ellipse(-2,-40,38,27,0,0,7);ctx.fill();
+  ctx.fillStyle="#ffe3c2";
+  ctx.beginPath();ctx.ellipse(8,-32,22,17,0,0,7);ctx.fill();
+  ctx.strokeStyle="#c96a1b";ctx.lineWidth=5;ctx.lineCap="round";
+  [-24,-12,0].forEach(function(sx){
+    ctx.beginPath();ctx.moveTo(sx,-64);ctx.quadraticCurveTo(sx+3,-54,sx,-45);ctx.stroke();
+  });
+  /* kepala */
+  ctx.fillStyle="#f59e42";
+  ctx.beginPath();ctx.arc(30,-72,25,0,7);ctx.fill();
+  /* telinga */
+  [[14,-90],[42,-92]].forEach(function(e){
+    ctx.fillStyle="#f59e42";
+    ctx.beginPath();ctx.moveTo(e[0]-10,e[1]+12);ctx.lineTo(e[0],e[1]-10);ctx.lineTo(e[0]+12,e[1]+10);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#ffb3c1";
+    ctx.beginPath();ctx.moveTo(e[0]-5,e[1]+8);ctx.lineTo(e[0],e[1]-3);ctx.lineTo(e[0]+6,e[1]+7);ctx.closePath();ctx.fill();
+  });
+  ctx.strokeStyle="#c96a1b";ctx.lineWidth=4;
+  [22,30,38].forEach(function(sx){
+    ctx.beginPath();ctx.moveTo(sx,-95);ctx.lineTo(sx,-86);ctx.stroke();
+  });
+  /* wajah */
+  ctx.fillStyle="#fff3e0";
+  ctx.beginPath();ctx.ellipse(38,-62,14,10,0,0,7);ctx.fill();
+  ctx.fillStyle="#1b1035";
+  ctx.beginPath();ctx.arc(26,-76,3.6,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(43,-76,3.6,0,7);ctx.fill();
+  ctx.fillStyle="#fff";
+  ctx.beginPath();ctx.arc(27.4,-77.4,1.3,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(44.4,-77.4,1.3,0,7);ctx.fill();
+  ctx.fillStyle="#ff6b9d";
+  ctx.beginPath();ctx.moveTo(33,-66);ctx.lineTo(39,-66);ctx.lineTo(36,-61.6);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="#8a4b12";ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(32.6,-60,3.6,0.15*Math.PI,0.95*Math.PI);ctx.stroke();
+  ctx.beginPath();ctx.arc(39.6,-60,3.6,0.05*Math.PI,0.85*Math.PI);ctx.stroke();
+  ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.8;
+  [[52,-66,68,-69],[52,-61,68,-59],[16,-66,2,-70]].forEach(function(w){
+    ctx.beginPath();ctx.moveTo(w[0],w[1]);ctx.lineTo(w[2],w[3]);ctx.stroke();
+  });
+  ctx.fillStyle="rgba(255,140,170,.55)";
+  ctx.beginPath();ctx.arc(17,-64,5.4,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(51,-64,5.4,0,7);ctx.fill();
+  /* lengan ke keranjang */
+  ctx.strokeStyle="#e07b24";ctx.lineWidth=11;
+  ctx.beginPath();ctx.moveTo(22,-46);ctx.quadraticCurveTo(40,-40,44,-30);ctx.stroke();
+  ctx.restore();
+  /* keranjang (selalu tegak, di depan Oyen) */
+  var bk=basket(),by=bk.y-bob;
+  ctx.save();ctx.translate(bk.x,by);
+  ctx.fillStyle="rgba(0,0,0,.3)";
+  ctx.beginPath();ctx.ellipse(0,bk.h+16+bob,42,7,0,0,7);ctx.fill();
+  ctx.fillStyle="#b07d3c";
+  ctx.beginPath();ctx.moveTo(-43,0);ctx.lineTo(43,0);ctx.lineTo(34,bk.h);ctx.lineTo(-34,bk.h);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="#8a5a24";ctx.lineWidth=3;
+  for(var i=-3;i<=3;i++){ctx.beginPath();ctx.moveTo(i*12,1);ctx.lineTo(i*9.4,bk.h-1);ctx.stroke();}
+  [9,19,29].forEach(function(yy){
+    ctx.beginPath();ctx.moveTo(-43+yy*.26,yy);ctx.lineTo(43-yy*.26,yy);ctx.stroke();
+  });
+  ctx.fillStyle="#d9a05b";ctx.beginPath();ctx.roundRect(-46,-7,92,12,6);ctx.fill();
+  ctx.fillStyle="#8a5a24";ctx.beginPath();ctx.roundRect(-46,-7,92,5,3);ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- render & loop ---------- */
+function render(t){
+  drawBackground(t);
+  items.forEach(function(it){drawItem(it,t);});
+  drawCat(t);
+  particles.forEach(function(p){
+    ctx.globalAlpha=clamp(p.life,0,1);ctx.fillStyle=p.col;
+    ctx.beginPath();ctx.arc(p.x,p.y,3.6,0,7);ctx.fill();
+  });
+  ctx.globalAlpha=1;
+  floaters.forEach(function(f){
+    ctx.globalAlpha=clamp(f.life,0,1);
+    ctx.font="900 21px system-ui";ctx.textAlign="center";
+    ctx.lineWidth=4;ctx.strokeStyle="rgba(27,16,53,.8)";
+    ctx.strokeText(f.text,f.x,f.y);ctx.fillStyle=f.col;ctx.fillText(f.text,f.x,f.y);
+  });
+  ctx.globalAlpha=1;
+}
+var last=performance.now();
+function loop(now){
+  var dt=Math.min(.033,(now-last)/1000);last=now;
+  update(dt);render(now/1000);
+  requestAnimationFrame(loop);
+}
+cat.x=cat.targetX=window.innerWidth/2;
+$("bestLine").textContent="Skor terbaik: "+best();
+updateHUD();
+requestAnimationFrame(loop);
+
+/* ---------- masukan ---------- */
+function pointX(e){return e.clientX;}
+canvas.addEventListener("pointerdown",function(e){
+  if(state==="play")cat.targetX=clamp(pointX(e),44,W-44);
+});
+canvas.addEventListener("pointermove",function(e){
+  if(state==="play"&&(e.pointerType==="mouse"||e.buttons>0))
+    cat.targetX=clamp(pointX(e),44,W-44);
+});
+window.addEventListener("keydown",function(e){
+  if(["ArrowLeft","ArrowRight","Space"].indexOf(e.code)>=0)e.preventDefault();
+  keys[e.code]=true;
+  if(e.code==="KeyP"||e.code==="Escape"){
+    if(state==="play")pause(true);else if(state==="pause")pause(false);
+  }
+  if(e.code==="Enter"||e.code==="Space"){
+    if(state==="start"||state==="over")start();
+  }
+});
+window.addEventListener("keyup",function(e){keys[e.code]=false;});
+$("startBtn").addEventListener("click",start);
+$("againBtn").addEventListener("click",start);
+$("restartBtn").addEventListener("click",start);
+$("resumeBtn").addEventListener("click",function(){pause(false);sfx("click");});
+$("pauseBtn").addEventListener("click",function(){
+  if(state==="play")pause(true);else if(state==="pause")pause(false);
+});
+$("soundBtn").addEventListener("click",function(){
+  soundOn=!soundOn;$("soundBtn").textContent=soundOn?"🔊":"🔇";
+  if(soundOn)sfx("click");
+});
+$("shareBtn").addEventListener("click",function(){
+  var txt="Kucing Pasar Malam: skor saya "+score+" poin, "+caught+
+    " jajanan tertangkap, kombo tertinggi x"+
+    (bestStreak>=20?4:bestStreak>=10?3:bestStreak>=5?2:1)+
+    ". Berani mengalahkan Oyen?";
+  function done(){toast("Teks skor disalin. Tempel di mana saja untuk berbagi.");}
+  if(navigator.share){navigator.share({title:"Kucing Pasar Malam",text:txt}).catch(function(){});}
+  else if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(done);
+  }else{
+    var ta=document.createElement("textarea");ta.value=txt;
+    ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
+    ta.select();try{document.execCommand("copy");}catch(e){}ta.remove();done();
+  }
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&state==="play")pause(true);
+});
+</script>
+</body>
+</html>
